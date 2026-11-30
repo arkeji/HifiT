@@ -1,26 +1,58 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #0a0a0c;
+  --foreground: #ffffff;
+  --surface: #141418;
+  --muted: #a1a1aa;
+  --hifit-blue: #0044cc;
+  --hifit-blue-bright: #1d4ed8;
+  --hifit-cyan: #0284c7;
+  --hifit-crimson: #dc2626;
+  --hifit-rose: #e11d48;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-carbon: #0a0a0c;
+  --color-obsidian: #141418;
+  --color-silver: #a1a1aa;
+  --color-hifit-blue: #0044cc;
+  --color-hifit-royal: #1d4ed8;
+  --color-hifit-cyan: #0284c7;
+  --color-hifit-crimson: #dc2626;
+  --color-hifit-rose: #e11d48;
+
+  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-oswald), var(--font-montserrat), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+  background-color: #0a0a0c;
+  color: #ffffff;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: #0a0a0c;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+/* Textura sutil de retícula biomecánica */
+.bg-biomech-grid {
+  background-image:
+    linear-gradient(to right, rgba(2, 132, 199, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(2, 132, 199, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.bg-biomech-grid-fine {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
