@@ -239,8 +239,9 @@ PERFIL: Nivel ${clinical.level} | Objetivo: ${clinical.goal} | cycle_number: ${c
 REGLAS:
 1. SOLO usa exercise_id de la lista segura adjunta. PROHIBIDO inventar IDs.
 2. Cada sesión (35-50 min): warmup (1-2 ejercicios), main_workout (6-10 ejercicios alternados HIFIT, ~15 reps o tiempo en segundos), cooldown (1 ejercicio FNP).
-3. ${weekPeriodization}
-4. ${progressionRule}
+3. Usa \`reps_or_seconds\` corto (ej. '15 reps' o '40s') y \`focus_title\` conciso (máximo 45 caracteres).
+4. ${weekPeriodization}
+5. ${progressionRule}
 
 CATÁLOGO SEGURO (${safeExercises.length} ejercicios):
 ${catalogJson}`;
@@ -279,7 +280,7 @@ ${catalogJson}`;
           config: {
             thinkingConfig: { thinkingBudget: 0 },
             temperature: 0.3,
-            maxOutputTokens: 2500,
+            maxOutputTokens: 8192,
             responseMimeType: "application/json",
             responseSchema: sessionResponseSchema,
           },
