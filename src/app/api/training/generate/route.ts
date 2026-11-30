@@ -170,14 +170,6 @@ export async function POST(request: Request) {
       is_conditioning: e.is_conditioning,
     }));
 
-    const periodizationRule =
-      cycleNumber === 1
-        ? `cycle_number === 1 (MES INICIAL):
-- Semanas 1 y 2 (8 sesiones): OBLIGATORIO formato Full Body de acondicionamiento priorizando ejercicios con is_conditioning = true.
-- Semanas 3 y 4 (8 sesiones): Rutina dividida por grupos musculares (Día 1: Pectoral/Hombros, Día 2: Core, Día 3: Piernas/Tríceps, Día 4: Espalda/Bíceps).`
-        : `cycle_number === ${cycleNumber} (MES SIGUIENTE):
-- Las 4 semanas completas (16 sesiones) van divididas por grupos musculares siguiendo el esquema HIFIT.`;
-
     const progressionRule =
       prevCycle && !injuriesChanged
         ? `INVARIABILIDAD ESTRUCTURAL Y PROGRESIÓN:
@@ -189,26 +181,6 @@ El usuario actualizó sus lesiones o condiciones médicas. Reestructura los patr
         : `PRIMER CICLO DEL USUARIO:
 Construye la base estructural de 16 sesiones con referencia de ~15 repeticiones estándar (o segundos según técnica).`;
 
-    const prompt = `Eres el Entrenador Virtual oficial de HIFIT (Sistema de Entrenamiento Integral de Iván Hamilton).
-Genera exactamente 16 sesiones (4 semanas × 4 días/semana) para un ciclo de 4 semanas.
-
-PERFIL DEL USUARIO:
-- Nivel: ${clinical.level}
-- Objetivo: ${clinical.goal}
-- cycle_number: ${cycleNumber}
-
-REGLAS INQUEBRANTABLES:
-1. SOLO puedes usar exercise_id que existan en la lista segura adjunta. PROHIBIDO inventar IDs o nombres.
-2. Duración de sesión: 35–50 minutos. Cada sesión debe tener:
-  - warmup: 1–2 ejercicios de calentamiento (~5 min).
-  - main_workout: 6–12 ejercicios alternados por principios HIFIT (series intercaladas, ~15 reps estándar o tiempo en segundos para técnicas como Bionic/Raping/4 All).
-  - cooldown: 1 ejercicio de flexibilidad FNP (~5 min).
-3. ${periodizationRule}
-4. ${progressionRule}
-
-CATÁLOGO SEGURO FILTRADO (${safeExercises.length} ejercicios):
-${JSON.stringify(exerciseCatalogForPrompt)}`;
-
     const exerciseItemSchema = {
       type: Type.OBJECT,
       properties: {
@@ -216,81 +188,114 @@ ${JSON.stringify(exerciseCatalogForPrompt)}`;
         sets: { type: Type.INTEGER },
         reps_or_seconds: { type: Type.STRING },
         rest_seconds: { type: Type.INTEGER },
-        notes: { type: Type.STRING },
       },
-      required: ["exercise_id", "sets", "reps_or_seconds"],
+      required: ["exercise_id", "sets", "reps_or_seconds", "rest_seconds"],
     };
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: prompt,
-      config: {
-        thinkingConfig: { thinkingBudget: 0 },
-        temperature: 0.4,
-        maxOutputTokens: 8192,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            sessions: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  week_number: { type: Type.INTEGER },
-                  day_number: { type: Type.INTEGER },
-                  focus_title: { type: Type.STRING },
-                  is_conditioning_phase: { type: Type.BOOLEAN },
-                  warmup: { type: Type.ARRAY, items: exerciseItemSchema },
-                  main_workout: { type: Type.ARRAY, items: exerciseItemSchema },
-                  cooldown: { type: Type.ARRAY, items: exerciseItemSchema },
-                },
-                required: [
-                  "week_number",
-                  "day_number",
-                  "focus_title",
-                  "is_conditioning_phase",
-                  "warmup",
-                  "main_workout",
-                  "cooldown",
-                ],
-              },
+    const sessionResponseSchema = {
+      type: Type.OBJECT,
+      properties: {
+        sessions: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              week_number: { type: Type.INTEGER },
+              day_number: { type: Type.INTEGER },
+              focus_title: { type: Type.STRING },
+              is_conditioning_phase: { type: Type.BOOLEAN },
+              warmup: { type: Type.ARRAY, items: exerciseItemSchema },
+              main_workout: { type: Type.ARRAY, items: exerciseItemSchema },
+              cooldown: { type: Type.ARRAY, items: exerciseItemSchema },
             },
+            required: [
+              "week_number",
+              "day_number",
+              "focus_title",
+              "is_conditioning_phase",
+              "warmup",
+              "main_workout",
+              "cooldown",
+            ],
           },
-          required: ["sessions"],
         },
       },
-    });
+      required: ["sessions"],
+    };
 
-    const rawText = response.text || "{}";
-    const parsed = JSON.parse(rawText) as {
-      sessions?: Array<{
-        week_number: number;
-        day_number: number;
-        focus_title: string;
-        is_conditioning_phase: boolean;
-        warmup: Array<{
-          exercise_id: string;
-          sets: number;
-          reps_or_seconds: string;
-          rest_seconds?: number;
-          notes?: string;
-        }>;
-        main_workout: Array<{
-          exercise_id: string;
-          sets: number;
-          reps_or_seconds: string;
-          rest_seconds?: number;
-          notes?: string;
-        }>;
-        cooldown: Array<{
-          exercise_id: string;
-          sets: number;
-          reps_or_seconds: string;
-          rest_seconds?: number;
-          notes?: string;
-        }>;
+    const catalogJson = JSON.stringify(exerciseCatalogForPrompt);
+
+    const buildWeekPrompt = (weekNumber: number) => {
+      const isConditioningWeek = cycleNumber === 1 && weekNumber <= 2;
+      const weekPeriodization = isConditioningWeek
+        ? `SEMANA ${weekNumber} (Mes 1 — Acondicionamiento Full Body): Las 4 sesiones (días 1 a 4) DEBEN ser formato Full Body priorizando ejercicios con is_conditioning = true.`
+        : `SEMANA ${weekNumber} (División Muscular HIFIT): Programa los 4 días divididos por grupos musculares (Día 1: Pectoral/Hombros, Día 2: Core, Día 3: Piernas/Tríceps, Día 4: Espalda/Bíceps, variando combinaciones según semana).`;
+
+      return `Eres el Entrenador Virtual oficial de HIFIT (Sistema de Entrenamiento Integral de Iván Hamilton).
+Genera exactamente 4 sesiones (días 1, 2, 3 y 4) exclusivamente para la SEMANA ${weekNumber} (week_number: ${weekNumber}) del ciclo #${cycleNumber}.
+
+PERFIL: Nivel ${clinical.level} | Objetivo: ${clinical.goal} | cycle_number: ${cycleNumber}
+
+REGLAS:
+1. SOLO usa exercise_id de la lista segura adjunta. PROHIBIDO inventar IDs.
+2. Cada sesión (35-50 min): warmup (1-2 ejercicios), main_workout (6-10 ejercicios alternados HIFIT, ~15 reps o tiempo en segundos), cooldown (1 ejercicio FNP).
+3. ${weekPeriodization}
+4. ${progressionRule}
+
+CATÁLOGO SEGURO (${safeExercises.length} ejercicios):
+${catalogJson}`;
+    };
+
+    type GeneratedSession = {
+      week_number: number;
+      day_number: number;
+      focus_title: string;
+      is_conditioning_phase: boolean;
+      warmup: Array<{
+        exercise_id: string;
+        sets: number;
+        reps_or_seconds: string;
+        rest_seconds?: number;
       }>;
+      main_workout: Array<{
+        exercise_id: string;
+        sets: number;
+        reps_or_seconds: string;
+        rest_seconds?: number;
+      }>;
+      cooldown: Array<{
+        exercise_id: string;
+        sets: number;
+        reps_or_seconds: string;
+        rest_seconds?: number;
+      }>;
+    };
+
+    const weeklyResults = await Promise.all(
+      [1, 2, 3, 4].map(async (weekNumber) => {
+        const res = await ai.models.generateContent({
+          model: "gemini-2.5-flash",
+          contents: buildWeekPrompt(weekNumber),
+          config: {
+            thinkingConfig: { thinkingBudget: 0 },
+            temperature: 0.3,
+            maxOutputTokens: 2500,
+            responseMimeType: "application/json",
+            responseSchema: sessionResponseSchema,
+          },
+        });
+        const weekParsed = JSON.parse(res.text || "{}") as {
+          sessions?: GeneratedSession[];
+        };
+        return (weekParsed.sessions ?? []).map((s) => ({
+          ...s,
+          week_number: weekNumber,
+        }));
+      })
+    );
+
+    const parsed: { sessions: GeneratedSession[] } = {
+      sessions: weeklyResults.flat(),
     };
 
     const mapSafeItem = (
@@ -299,7 +304,6 @@ ${JSON.stringify(exerciseCatalogForPrompt)}`;
         sets: number;
         reps_or_seconds: string;
         rest_seconds?: number;
-        notes?: string;
       },
       fallbackPool: ExerciseRow[]
     ): SessionExerciseItem | null => {
@@ -313,7 +317,6 @@ ${JSON.stringify(exerciseCatalogForPrompt)}`;
         sets: Math.max(1, rawItem.sets || 1),
         reps_or_seconds: rawItem.reps_or_seconds || "15 reps",
         rest_seconds: rawItem.rest_seconds ?? 30,
-        notes: rawItem.notes,
       };
     };
 
