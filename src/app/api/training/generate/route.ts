@@ -154,7 +154,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const ai = new GoogleGenAI({ apiKey });
+   const ai = new GoogleGenAI({
+  apiKey,
+  httpOptions: { apiVersion: "v1beta" },
+});
 
     const exerciseCatalogForPrompt = safeExercises.map((e) => ({
       id: e.id,
