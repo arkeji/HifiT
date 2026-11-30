@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ShieldAlert, Sparkles, Loader2, CheckSquare } from "lucide-react";
 import type { DifficultyLevel } from "@/types/database";
 import { BRAND_NAME } from "@/lib/constants";
+import { authFetch } from "@/lib/supabase/client-auth";
 
 interface ClinicalOnboardingFormProps {
   initialProfile?: {
@@ -113,7 +114,7 @@ export function ClinicalOnboardingForm({
     setError(null);
 
     try {
-      const profileRes = await fetch("/api/training/profile", {
+      const profileRes = await authFetch("/api/training/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -130,7 +131,7 @@ export function ClinicalOnboardingForm({
         throw new Error(d.error || "Error guardando perfil clínico");
       }
 
-      const genRes = await fetch("/api/training/generate", {
+      const genRes = await authFetch("/api/training/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

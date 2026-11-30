@@ -16,6 +16,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useCart } from "@/context/CartContext";
 import { createClient } from "@/lib/supabase/client";
+import { authFetch } from "@/lib/supabase/client-auth";
 import { BRAND_NAME } from "@/lib/constants";
 
 type PaymentMethod = "stripe" | "pago_movil" | "transferencia" | "zelle";
@@ -156,7 +157,7 @@ export default function CheckoutPage() {
         }
       }
 
-      const res = await fetch("/api/orders", {
+      const res = await authFetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

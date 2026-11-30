@@ -7,6 +7,7 @@ import { Footer } from "@/components/Footer";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
+import { ClientAdminGate } from "@/components/admin/ClientAdminGate";
 import { BRAND_NAME } from "@/lib/constants";
 
 async function AdminGate() {
@@ -17,7 +18,7 @@ async function AdminGate() {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login?redirect=/admin");
+    return <ClientAdminGate />;
   }
 
   const admin = createAdminClient();

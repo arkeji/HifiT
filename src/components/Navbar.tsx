@@ -16,6 +16,7 @@ import {
 import { HifitLogo } from "@/components/HifitLogo";
 import { useCart } from "@/context/CartContext";
 import { createClient } from "@/lib/supabase/client";
+import { authFetch } from "@/lib/supabase/client-auth";
 
 const NAV_LINKS = [
   { label: "El Sistema", href: "/#el-sistema" },
@@ -48,7 +49,7 @@ export function Navbar() {
 
     const refreshAccess = async () => {
       try {
-        const res = await fetch("/api/auth/access", { cache: "no-store" });
+        const res = await authFetch("/api/auth/access", { cache: "no-store" });
         if (!res.ok || !mounted) return;
         const data = (await res.json()) as {
           isAuthenticated: boolean;

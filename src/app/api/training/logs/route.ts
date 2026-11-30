@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { getAuthenticatedUser } from "@/lib/supabase/auth-server";
 import type { Json } from "@/types/database";
 
 interface SaveWorkoutLogBody {
@@ -12,13 +12,9 @@ interface SaveWorkoutLogBody {
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const { user, admin } = await getAuthenticatedUser(request);
 
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json({ error: "No autenticado" }, { status: 401 });
     }
 
@@ -33,7 +29,7 @@ export async function POST(request: Request) {
       logged_at: new Date().toISOString(),
     };
 
-    const { data, error } = await supabase
+    const { data, error } = await admin
       .from("workout_logs")
       .update({
         completed_exercises: Math.max(0, Math.floor(body.completed_exercises)),

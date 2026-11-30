@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI, Type } from "@google/genai";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { getAuthenticatedUser } from "@/lib/supabase/auth-server";
 import type {
   Database,
   SessionExerciseItem,
@@ -33,13 +32,9 @@ function isExerciseSafe(
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const { user, admin } = await getAuthenticatedUser(request);
 
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json({ error: "No autenticado" }, { status: 401 });
     }
 
@@ -47,8 +42,6 @@ export async function POST(request: Request) {
       injuriesChanged?: boolean;
     };
     const injuriesChanged = Boolean(body.injuriesChanged);
-
-    const admin = createAdminClient();
 
     // 1. Verificar rol admin o suscripción activa
     const [{ data: profile }, { data: sub }] = await Promise.all([

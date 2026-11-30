@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { getAuthenticatedUser } from "@/lib/supabase/auth-server";
 import type { Json, OrderItemType, PaymentStatus } from "@/types/database";
 
 interface IncomingOrderItem {
@@ -28,13 +27,9 @@ const AI_SUBSCRIPTION_PRICE = 29.0;
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const { user, admin } = await getAuthenticatedUser(request);
 
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json(
         { error: "Debes iniciar sesión para completar tu pedido." },
         { status: 401 }
@@ -48,8 +43,6 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-
-    const admin = createAdminClient();
 
     // Asegurar perfil existente
     await admin.from("profiles").upsert(

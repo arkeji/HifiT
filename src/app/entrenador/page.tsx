@@ -7,6 +7,7 @@ import { Footer } from "@/components/Footer";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { TrainerDashboardClient } from "@/components/trainer/TrainerDashboardClient";
+import { ClientTrainerGate } from "@/components/trainer/ClientTrainerGate";
 import { BRAND_NAME } from "@/lib/constants";
 
 async function EntrenadorGate() {
@@ -16,56 +17,8 @@ async function EntrenadorGate() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const benefits = [
-    "Ciclos de 4 semanas (4 días/semana, 35–50 min) con periodización real HIFIT.",
-    "Pre-filtrado clínico estricto según tus lesiones activas y condiciones médicas.",
-    "Temporizador inteligente con tempos Bionic (8s/8s), Raping (10s) y 4 All (4s).",
-    "Hoja de Control automática para medir adherencia y progresión mes a mes.",
-  ];
-
   if (!user) {
-    return (
-      <div className="mx-auto max-w-2xl rounded-2xl border border-hifit-royal/40 bg-obsidian p-8 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-hifit-blue/20 border border-hifit-royal/40 text-hifit-cyan">
-          <Lock className="h-6 w-6" />
-        </div>
-        <span className="mt-4 inline-block font-mono text-xs uppercase tracking-widest text-hifit-cyan">
-          Acceso Exclusivo Miembros {BRAND_NAME}
-        </span>
-        <h1 className="mt-2 font-display text-3xl font-bold italic uppercase text-white">
-          Entrenador Virtual {BRAND_NAME} con IA
-        </h1>
-        <p className="mt-3 text-sm text-silver">
-          Inicia sesión o activa tu suscripción mensual en el catálogo para
-          desbloquear tu plan biomecánico personalizado.
-        </p>
-
-        <ul className="mt-6 space-y-2.5 text-left text-sm text-white/90">
-          {benefits.map((b) => (
-            <li key={b} className="flex items-start gap-2.5">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-hifit-cyan" />
-              <span>{b}</span>
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <Link
-            href="/login?redirect=/entrenador"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-hifit-blue px-6 py-3 text-sm font-bold uppercase text-white hover:bg-hifit-royal"
-          >
-            Iniciar Sesión
-          </Link>
-          <Link
-            href="/catalogo"
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-hifit-crimson bg-hifit-crimson/15 px-6 py-3 text-sm font-bold uppercase text-white hover:bg-hifit-crimson"
-          >
-            Suscribirme en Catálogo
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </div>
-    );
+    return <ClientTrainerGate mode="dashboard" />;
   }
 
   // Verificar rol admin o suscripción activa (usando admin client como respaldo tras verificar getUser)
@@ -83,6 +36,13 @@ async function EntrenadorGate() {
   ]);
 
   const isAdmin = profile?.role === "admin";
+
+  const benefits = [
+    "Ciclos de 4 semanas (4 días/semana, 35–50 min) con periodización real HIFIT.",
+    "Pre-filtrado clínico estricto según tus lesiones activas y condiciones médicas.",
+    "Temporizador inteligente con tempos Bionic (8s/8s), Raping (10s) y 4 All (4s).",
+    "Hoja de Control automática para medir adherencia y progresión mes a mes.",
+  ];
 
   if (!isAdmin && !activeSub) {
     return (

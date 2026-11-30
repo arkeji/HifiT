@@ -1,18 +1,13 @@
 import { NextResponse } from "next/server";
 import { connection } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { getAuthenticatedUser } from "@/lib/supabase/auth-server";
 
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const { user, admin } = await getAuthenticatedUser(request);
 
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json(
         {
           isAuthenticated: false,
@@ -25,7 +20,6 @@ export async function GET() {
       );
     }
 
-    const admin = createAdminClient();
     const [{ data: profile }, { data: subscription }] = await Promise.all([
       admin
         .from("profiles")

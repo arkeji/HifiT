@@ -17,6 +17,7 @@ import {
 import type { Database, TrainingCycleSessionPlan } from "@/types/database";
 import { ClinicalOnboardingForm } from "@/components/trainer/ClinicalOnboardingForm";
 import { BRAND_NAME } from "@/lib/constants";
+import { authFetch } from "@/lib/supabase/client-auth";
 
 type ClinicalRow = Database["public"]["Tables"]["user_clinical_profiles"]["Row"];
 type CycleRow = Database["public"]["Tables"]["training_cycles"]["Row"];
@@ -66,7 +67,7 @@ export function TrainerDashboardClient({
     setGenerating(true);
     setGenError(null);
     try {
-      const res = await fetch("/api/training/generate", {
+      const res = await authFetch("/api/training/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ injuriesChanged: false }),

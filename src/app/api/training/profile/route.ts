@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { getAuthenticatedUser } from "@/lib/supabase/auth-server";
 import type { DifficultyLevel } from "@/types/database";
 
 interface ClinicalProfileBody {
@@ -12,13 +12,9 @@ interface ClinicalProfileBody {
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const { user, admin } = await getAuthenticatedUser(request);
 
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json({ error: "No autenticado" }, { status: 401 });
     }
 
@@ -27,7 +23,7 @@ export async function POST(request: Request) {
     const cleanList = (arr: string[]) =>
       Array.from(new Set((arr ?? []).filter((item) => item && item !== "ninguna")));
 
-    const { data, error } = await supabase
+    const { data, error } = await admin
       .from("user_clinical_profiles")
       .upsert(
         {

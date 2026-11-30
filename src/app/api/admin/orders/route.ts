@@ -1,33 +1,12 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { requireAdminUser } from "@/lib/supabase/auth-server";
 import type { PaymentStatus } from "@/types/database";
 
-async function requireAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const admin = createAdminClient();
-  const { data: profile } = await admin
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (profile?.role !== "admin") return null;
-  return user;
-}
-
-export async function GET() {
-  const adminUser = await requireAdmin();
-  if (!adminUser) {
+export async function GET(request: Request) {
+  const { isAdmin, admin } = await requireAdminUser(request);
+  if (!isAdmin) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
-
-  const admin = createAdminClient();
   const { data: orders, error } = await admin
     .from("orders")
     .select("*")
@@ -65,8 +44,8 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const adminUser = await requireAdmin();
-  if (!adminUser) {
+  const { isAdmin, admin } = await requireAdminUser(request);
+  if (!isAdmin) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
 
@@ -74,8 +53,6 @@ export async function PATCH(request: Request) {
     order_id: string;
     payment_status: PaymentStatus;
   };
-
-  const admin = createAdminClient();
 
   const { error: updateErr } = await admin
     .from("orders")

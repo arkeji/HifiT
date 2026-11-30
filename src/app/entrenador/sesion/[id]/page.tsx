@@ -6,6 +6,7 @@ import { Footer } from "@/components/Footer";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SessionPlayerClient } from "@/components/trainer/SessionPlayerClient";
+import { ClientTrainerGate } from "@/components/trainer/ClientTrainerGate";
 import type { WorkoutSessionPayload } from "@/types/database";
 
 async function SessionContent({
@@ -21,7 +22,7 @@ async function SessionContent({
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect(`/login?redirect=/entrenador/sesion/${id}`);
+    return <ClientTrainerGate mode="session" sessionId={id} />;
   }
 
   const admin = createAdminClient();

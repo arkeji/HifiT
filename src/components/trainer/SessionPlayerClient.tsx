@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { SessionExerciseItem, WorkoutSessionPayload } from "@/types/database";
 import { SmartHifitTimer } from "@/components/trainer/SmartHifitTimer";
+import { authFetch } from "@/lib/supabase/client-auth";
 
 interface SessionPlayerClientProps {
   logId: string;
@@ -82,7 +83,7 @@ export function SessionPlayerClient({
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await fetch("/api/training/logs", {
+      const res = await authFetch("/api/training/logs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -24,6 +24,7 @@ import type {
 import type { ProductWithVariants } from "@/lib/catalog";
 import { CATEGORY_LABELS } from "@/lib/catalog";
 import { createClient } from "@/lib/supabase/client";
+import { authFetch } from "@/lib/supabase/client-auth";
 
 function buildProductImagePath(productId: string, fileName: string): string {
   const cleanName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -89,9 +90,9 @@ export function AdminDashboardClient() {
   const loadData = useCallback(async () => {
     try {
       const [prodRes, ordRes, exRes] = await Promise.all([
-        fetch("/api/admin/products"),
-        fetch("/api/admin/orders"),
-        fetch("/api/admin/exercises"),
+        authFetch("/api/admin/products"),
+        authFetch("/api/admin/orders"),
+        authFetch("/api/admin/exercises"),
       ]);
       if (prodRes.ok) {
         const pData = await prodRes.json();
@@ -135,7 +136,7 @@ export function AdminDashboardClient() {
 
   const handleStockUpdate = async (variantId: string, nextStock: number) => {
     setBusyId(variantId);
-    await fetch("/api/admin/products", {
+    await authFetch("/api/admin/products", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -150,7 +151,7 @@ export function AdminDashboardClient() {
 
   const handleToggleActive = async (productId: string, active: boolean) => {
     setBusyId(productId);
-    await fetch("/api/admin/products", {
+    await authFetch("/api/admin/products", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -174,7 +175,7 @@ export function AdminDashboardClient() {
 
     if (!error) {
       const { data: pub } = supabase.storage.from("products").getPublicUrl(path);
-      await fetch("/api/admin/products", {
+      await authFetch("/api/admin/products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -191,7 +192,7 @@ export function AdminDashboardClient() {
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusyId("create");
-    await fetch("/api/admin/products", {
+    await authFetch("/api/admin/products", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -219,7 +220,7 @@ export function AdminDashboardClient() {
 
   const handleOrderStatus = async (orderId: string, status: PaymentStatus) => {
     setBusyId(orderId);
-    await fetch("/api/admin/orders", {
+    await authFetch("/api/admin/orders", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ order_id: orderId, payment_status: status }),
@@ -232,7 +233,7 @@ export function AdminDashboardClient() {
     const edit = exerciseEdits[id];
     if (!edit) return;
     setBusyId(id);
-    await fetch("/api/admin/exercises", {
+    await authFetch("/api/admin/exercises", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, ...edit }),

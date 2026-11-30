@@ -1,33 +1,12 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { requireAdminUser } from "@/lib/supabase/auth-server";
 import type { DifficultyLevel, HifitTechnique } from "@/types/database";
 
-async function requireAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const admin = createAdminClient();
-  const { data: profile } = await admin
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (profile?.role !== "admin") return null;
-  return user;
-}
-
-export async function GET() {
-  const adminUser = await requireAdmin();
-  if (!adminUser) {
+export async function GET(request: Request) {
+  const { isAdmin, admin } = await requireAdminUser(request);
+  if (!isAdmin) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
-
-  const admin = createAdminClient();
   const { data, error } = await admin
     .from("exercises")
     .select("*")
@@ -42,8 +21,8 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const adminUser = await requireAdmin();
-  if (!adminUser) {
+  const { isAdmin, admin } = await requireAdminUser(request);
+  if (!isAdmin) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
 
@@ -58,8 +37,6 @@ export async function PATCH(request: Request) {
   if (!body.id) {
     return NextResponse.json({ error: "Falta id de ejercicio" }, { status: 400 });
   }
-
-  const admin = createAdminClient();
   const { error } = await admin
     .from("exercises")
     .update({
