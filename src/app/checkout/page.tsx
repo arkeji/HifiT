@@ -138,7 +138,7 @@ export default function CheckoutPage() {
 
       // Si eligió Stripe, intentar iniciar sesión de Stripe Checkout
       if (paymentMethod === "stripe") {
-        const stripeRes = await fetch("/api/checkout/stripe", {
+        const stripeRes = await authFetch("/api/checkout/stripe", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

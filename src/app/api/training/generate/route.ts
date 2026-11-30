@@ -236,4 +236,224 @@ ${JSON.stringify(exerciseCatalogForPrompt)}`;
                 properties: {
                   week_number: { type: Type.INTEGER },
                   day_number: { type: Type.INTEGER },
-                  focus_title: { type: Type
+                  focus_title: { type: Type.STRING },
+                  is_conditioning_phase: { type: Type.BOOLEAN },
+                  warmup: { type: Type.ARRAY, items: exerciseItemSchema },
+                  main_workout: { type: Type.ARRAY, items: exerciseItemSchema },
+                  cooldown: { type: Type.ARRAY, items: exerciseItemSchema },
+                },
+                required: [
+                  "week_number",
+                  "day_number",
+                  "focus_title",
+                  "is_conditioning_phase",
+                  "warmup",
+                  "main_workout",
+                  "cooldown",
+                ],
+              },
+            },
+          },
+          required: ["sessions"],
+        },
+      },
+    });
+
+    const rawText = response.text || "{}";
+    const parsed = JSON.parse(rawText) as {
+      sessions?: Array<{
+        week_number: number;
+        day_number: number;
+        focus_title: string;
+        is_conditioning_phase: boolean;
+        warmup: Array<{
+          exercise_id: string;
+          sets: number;
+          reps_or_seconds: string;
+          rest_seconds?: number;
+          notes?: string;
+        }>;
+        main_workout: Array<{
+          exercise_id: string;
+          sets: number;
+          reps_or_seconds: string;
+          rest_seconds?: number;
+          notes?: string;
+        }>;
+        cooldown: Array<{
+          exercise_id: string;
+          sets: number;
+          reps_or_seconds: string;
+          rest_seconds?: number;
+          notes?: string;
+        }>;
+      }>;
+    };
+
+    const mapSafeItem = (
+      rawItem: {
+        exercise_id: string;
+        sets: number;
+        reps_or_seconds: string;
+        rest_seconds?: number;
+        notes?: string;
+      },
+      fallbackPool: ExerciseRow[]
+    ): SessionExerciseItem | null => {
+      const ex = safeMap.get(rawItem.exercise_id) ?? fallbackPool[0];
+      if (!ex) return null;
+      return {
+        exercise_id: ex.id,
+        name: ex.name,
+        muscle_group: ex.muscle_group,
+        hifit_technique: ex.hifit_technique,
+        sets: Math.max(1, rawItem.sets || 1),
+        reps_or_seconds: rawItem.reps_or_seconds || "15 reps",
+        rest_seconds: rawItem.rest_seconds ?? 30,
+        notes: rawItem.notes,
+      };
+    };
+
+    const normalizedSessions: TrainingCycleSessionPlan[] = [];
+
+    for (let week = 1 as 1 | 2 | 3 | 4; week <= 4; week = (week + 1) as 1 | 2 | 3 | 4) {
+      for (let day = 1 as 1 | 2 | 3 | 4; day <= 4; day = (day + 1) as 1 | 2 | 3 | 4) {
+        const found = (parsed.sessions ?? []).find(
+          (s) => s.week_number === week && s.day_number === day
+        );
+
+        const isConditioning = cycleNumber === 1 && week <= 2;
+
+        const warmupItems = (found?.warmup ?? [])
+          .map((i) => mapSafeItem(i, warmups.length ? warmups : mainPool))
+          .filter((i): i is SessionExerciseItem => Boolean(i));
+
+        if (warmupItems.length === 0 && warmups[0]) {
+          warmupItems.push({
+            exercise_id: warmups[0].id,
+            name: warmups[0].name,
+            muscle_group: warmups[0].muscle_group,
+            hifit_technique: warmups[0].hifit_technique,
+            sets: 2,
+            reps_or_seconds: "15 reps",
+            rest_seconds: 20,
+          });
+        }
+
+        const mainItems = (found?.main_workout ?? [])
+          .map((i) => mapSafeItem(i, mainPool))
+          .filter((i): i is SessionExerciseItem => Boolean(i));
+
+        if (mainItems.length === 0) {
+          mainPool.slice(0, 6).forEach((ex) => {
+            mainItems.push({
+              exercise_id: ex.id,
+              name: ex.name,
+              muscle_group: ex.muscle_group,
+              hifit_technique: ex.hifit_technique,
+              sets: 1,
+              reps_or_seconds: "15 reps",
+              rest_seconds: 30,
+            });
+          });
+        }
+
+        const cooldownItems = (found?.cooldown ?? [])
+          .map((i) => mapSafeItem(i, cooldowns.length ? cooldowns : mainPool))
+          .filter((i): i is SessionExerciseItem => Boolean(i));
+
+        if (cooldownItems.length === 0 && cooldowns[0]) {
+          cooldownItems.push({
+            exercise_id: cooldowns[0].id,
+            name: cooldowns[0].name,
+            muscle_group: cooldowns[0].muscle_group,
+            hifit_technique: cooldowns[0].hifit_technique,
+            sets: 1,
+            reps_or_seconds: "35s FNP",
+            rest_seconds: 15,
+          });
+        }
+
+        normalizedSessions.push({
+          week_number: week,
+          day_number: day,
+          focus_title:
+            found?.focus_title ||
+            (isConditioning
+              ? `Acondicionamiento Full Body — Día ${day}`
+              : `División Muscular HIFIT — Día ${day}`),
+          is_conditioning_phase: isConditioning,
+          payload: {
+            warmup: warmupItems,
+            main_workout: mainItems,
+            cooldown: cooldownItems,
+          },
+        });
+      }
+    }
+
+    const startDate = new Date();
+    const endDate = new Date();
+    endDate.setDate(startDate.getDate() + 28);
+
+    const { data: cycle, error: cycleErr } = await admin
+      .from("training_cycles")
+      .insert({
+        user_id: user.id,
+        subscription_id: sub?.id ?? null,
+        cycle_number: cycleNumber,
+        start_date: startDate.toISOString().slice(0, 10),
+        end_date: endDate.toISOString().slice(0, 10),
+        sessions_plan: normalizedSessions,
+      })
+      .select("id")
+      .single();
+
+    if (cycleErr || !cycle) {
+      return NextResponse.json(
+        { error: cycleErr?.message || "No se pudo guardar el ciclo." },
+        { status: 500 }
+      );
+    }
+
+    // Pre-crear las 16 filas de workout_logs (Hoja de Control)
+    const logRows = normalizedSessions.map((s) => ({
+      cycle_id: cycle.id,
+      user_id: user.id,
+      week_number: s.week_number,
+      day_number: s.day_number,
+      session_payload: s.payload,
+      completed_exercises: 0,
+      total_exercises:
+        s.payload.warmup.length +
+        s.payload.main_workout.length +
+        s.payload.cooldown.length,
+      weights_or_progression_notes: {},
+      completed_at: null,
+    }));
+
+    const { error: logsInsertErr } = await admin
+      .from("workout_logs")
+      .insert(logRows);
+
+    if (logsInsertErr) {
+      return NextResponse.json(
+        { error: `Ciclo creado, pero falló el registro de sesiones: ${logsInsertErr.message}` },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      cycleId: cycle.id,
+      cycleNumber,
+      sessionsCount: normalizedSessions.length,
+    });
+  } catch (err) {
+    console.error("Error in POST /api/training/generate:", err);
+    const detail = err instanceof Error ? err.message : String(err);
+    return NextResponse.json(
+      { error: `Error generando el ciclo de entrenamiento: ${detail}` },
+      { status: 500 }
+    );
+  }
+}
