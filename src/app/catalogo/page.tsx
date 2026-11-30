@@ -1,4 +1,5 @@
 import React, { Suspense } from "react";
+import { connection } from "next/server";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { CatalogClient } from "@/components/catalog/CatalogClient";
@@ -6,6 +7,8 @@ import { fetchCatalogProducts } from "@/lib/catalog";
 import { BRAND_NAME } from "@/lib/constants";
 
 async function CatalogContent() {
+  // Read the catalog at request time so the build never queries Supabase.
+  await connection();
   const products = await fetchCatalogProducts();
   return <CatalogClient products={products} />;
 }
