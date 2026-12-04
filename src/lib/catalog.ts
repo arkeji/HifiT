@@ -26,14 +26,24 @@ export function isVariantDigital(
 }
 
 function getPublicSupabase() {
-  return createSupabaseClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  );
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  // Without credentials (e.g. a misconfigured environment) render an empty
+  // catalog instead of throwing and failing the whole build/render.
+  if (!url || !anonKey) {
+    console.error(
+      "Faltan NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY: el catálogo se mostrará vacío."
+    );
+    return null;
+  }
+
+  return createSupabaseClient<Database>(url, anonKey);
 }
 
 export async function fetchCatalogProducts(): Promise<ProductWithVariants[]> {
   const supabase = getPublicSupabase();
+  if (!supabase) return [];
   const { data: products, error } = await supabase
     .from("products")
     .select("*")
@@ -70,6 +80,7 @@ export async function fetchProductBySlug(
   slug: string
 ): Promise<ProductWithVariants | null> {
   const supabase = getPublicSupabase();
+  if (!supabase) return null;
   const { data: product, error } = await supabase
     .from("products")
     .select("*")
